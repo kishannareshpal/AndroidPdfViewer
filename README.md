@@ -120,3 +120,9 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ```
+
+### Accessibility
+
+The current page exposes its embedded PDF text to Android accessibility services. Scroll-forward and scroll-backward accessibility actions navigate between pages, and scroll events report the current page and total page count. Extracted text is cached for the current page and cleared when the document is recycled.
+
+Scanned pages without embedded text are announced as having no readable text. OCR and annotation editing are not provided.

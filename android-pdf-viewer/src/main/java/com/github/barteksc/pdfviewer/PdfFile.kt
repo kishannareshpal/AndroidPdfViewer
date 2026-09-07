@@ -341,6 +341,13 @@ internal class PdfFile(
         return getOrOpenPage(pageIndex).getPageLinks()
     }
 
+    fun getPageText(pageIndex: Int): String = synchronized(lock) {
+        getOrOpenPage(pageIndex).openTextPage().use { textPage ->
+            val count = textPage.textPageCountChars()
+            if (count > 0) textPage.textPageGetText(0, count).orEmpty() else ""
+        }
+    }
+
     fun mapRectToDevice(
         pageIndex: Int,
         startX: Int,

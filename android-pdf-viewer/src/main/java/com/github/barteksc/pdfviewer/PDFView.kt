@@ -30,10 +30,13 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
 import android.os.HandlerThread
+import android.os.Bundle
 import android.util.AttributeSet
 import android.util.Log
 import android.util.SizeF
 import android.widget.RelativeLayout
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import com.github.barteksc.pdfviewer.exception.PageRenderingException
 import com.github.barteksc.pdfviewer.link.DefaultLinkHandler
 import com.github.barteksc.pdfviewer.link.LinkHandler
@@ -94,6 +97,9 @@ import java.io.InputStream
  * particular case, a userPage of 5 can refer to a documentPage of 17.
  */
 open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(context, set) {
+    private var accessibilityPageIndex = -1
+    private var accessibilityPageText = ""
+
     var minZoom: Float = DEFAULT_MIN_SCALE
     var midZoom: Float = DEFAULT_MID_SCALE
     var maxZoom: Float = DEFAULT_MAX_SCALE
@@ -323,8 +329,62 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
      */
     init {
         debugPaint.style = Paint.Style.STROKE
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
 
         setWillNotDraw(!isInEditMode)
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        if (isRecycled || currentPage !in 0 until pageCount) return
+
+        info.text = currentPageAccessibilityText()
+        info.isScrollable = pageCount > 1
+        if (currentPage > 0) {
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+        }
+        if (currentPage < pageCount - 1) {
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+        }
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (!isRecycled) {
+            val page = when (action) {
+                AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> currentPage + 1
+                AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> currentPage - 1
+                else -> null
+            }
+            if (page != null && page in 0 until pageCount) {
+                jumpTo(page)
+                return true
+            }
+        }
+        return super.performAccessibilityAction(action, arguments)
+    }
+
+    override fun onInitializeAccessibilityEvent(event: AccessibilityEvent) {
+        super.onInitializeAccessibilityEvent(event)
+        if (isRecycled || currentPage !in 0 until pageCount) return
+        event.isScrollable = pageCount > 1
+        event.itemCount = pageCount
+        event.fromIndex = currentPage
+        event.toIndex = currentPage
+    }
+
+    private fun currentPageAccessibilityText(): String {
+        if (accessibilityPageIndex != currentPage) {
+            accessibilityPageText = try {
+                pdfFile?.getPageText(currentPage).orEmpty().trim()
+            } catch (error: Exception) {
+                Log.w(TAG, "Cannot read PDF page text", error)
+                ""
+            }
+            accessibilityPageIndex = currentPage
+        }
+        val pageDescription = resources.getString(R.string.pdf_view_page_description, currentPage + 1, pageCount)
+        val text = accessibilityPageText.ifBlank { resources.getString(R.string.pdf_view_no_readable_text) }
+        return "$pageDescription\n$text"
     }
 
     /**
@@ -419,6 +479,7 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
         }
 
         callbacks.callOnPageChange(currentPage, pdfFile!!.pagesCount)
+        sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SCROLLED)
     }
 
     var positionOffset: Float
@@ -498,6 +559,10 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
     }
 
     fun recycle() {
+        accessibilityPageIndex = -1
+        accessibilityPageText = ""
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        isFocusable = false
         waitingDocumentConfigurator = null
 
         animationManager.stopAll()
@@ -527,6 +592,7 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
         callbacks = Callbacks()
         state = State.DEFAULT
         coroutineScope.cancel()
+        sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
 
     /**
@@ -845,6 +911,8 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
             state = State.LOADED
 
             this.pdfFile = pdfFile
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+            isFocusable = true
 
             if (renderingHandlerThread == null) {
                 renderingHandlerThread = HandlerThread("PDF renderer")

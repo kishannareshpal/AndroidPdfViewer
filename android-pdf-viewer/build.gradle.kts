@@ -15,6 +15,7 @@ android {
     defaultConfig {
         namespace = "com.github.barteksc.pdfviewer"
         minSdk = 24
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         lint.targetSdk = 36
     }
 
@@ -59,6 +60,8 @@ publishing {
 }
 
 dependencies {
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlin.stdlib)
     implementation(libs.kotlinx.coroutines.android)

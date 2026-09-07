@@ -6,11 +6,12 @@
 
 ### 🎉 New features
 
+- Expose each PDF page's embedded text and page navigation actions to accessibility services.
+
 ### 🐛 Bug fixes
 
 ### 💡 Others
 
-_This version does not introduce any user-facing changes._
 
 ## 2026.02.03.1
 
