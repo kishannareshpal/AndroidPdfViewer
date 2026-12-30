@@ -305,9 +305,14 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
     private val onDrawPagesNums: MutableList<Int> = ArrayList(10)
 
     /**
-     * Holds info whether view has been added to layout and has width and height
+     * Whether view has been added to layout and has width and height
      */
-    private var hasSize = false
+    private val hasSize get() = width > 0 && height > 0
+
+    /**
+     * The view size the pages were last fitted to, which is kept while the view has no size
+     */
+    private var fittedSize = Size(0, 0)
 
     /**
      * Holds last used Configurator that should be loaded when view has size
@@ -554,21 +559,34 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        hasSize = true
-        waitingDocumentConfigurator?.load()
-        if (isInEditMode || state != State.SHOWN) {
+        if (hasSize) {
+            waitingDocumentConfigurator?.load()
+        }
+        if (isInEditMode || pdfFile == null) {
             return
         }
 
         animationManager.stopAll()
+        if (!hasSize) {
+            return
+        }
+
+        val hadRoomForPages = pdfFile!!.hasRoomForPages
+        val previousSize = fittedSize
 
         // Recalculate the page sizes for the new view size
-        pdfFile!!.recalculatePageSizes(Size(w, h))
+        fittedSize = Size(w, h)
+        pdfFile!!.recalculatePageSizes(fittedSize)
+
+        if (!hadRoomForPages) {
+            jumpTo(currentPage)
+            return
+        }
 
         if (this.autoCenterOnResize) {
             // Calculates the position of the point which in the center of view relative to big strip
-            val centerPointInStripXOffset = -currentXOffset + oldw * 0.5f
-            val centerPointInStripYOffset = -currentYOffset + oldh * 0.5f
+            val centerPointInStripXOffset = -currentXOffset + previousSize.width * 0.5f
+            val centerPointInStripYOffset = -currentYOffset + previousSize.height * 0.5f
 
             val relativeCenterPointInStripXOffset: Float
             val relativeCenterPointInStripYOffset: Float
@@ -831,7 +849,7 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
      * the current page displayed
      */
     fun loadPages() {
-        if (pdfFile == null || renderingHandler == null) {
+        if (pdfFile == null || renderingHandler == null || !hasSize) {
             return
         }
 
@@ -851,7 +869,8 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
             state = State.LOADED
 
             // The view may have been resized while the document was loading.
-            pdfFile.recalculatePageSizes(Size(width, height))
+            fittedSize = Size(width, height)
+            pdfFile.recalculatePageSizes(fittedSize)
             this.pdfFile = pdfFile
 
             if (renderingHandlerThread == null) {

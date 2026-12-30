@@ -85,6 +85,11 @@ internal class RenderingHandler(looper: Looper, private val pdfView: PDFView) : 
     @Throws(PageRenderingException::class)
     private fun proceed(renderingTask: RenderingTask): PagePart? {
         val pdfFile = pdfView.pdfFile ?: return null
+        return pdfFile.whileOpen { render(pdfFile, renderingTask) }
+    }
+
+    @Throws(PageRenderingException::class)
+    private fun render(pdfFile: PdfFile, renderingTask: RenderingTask): PagePart? {
         val page = pdfFile.getOrOpenPage(renderingTask.page)
 
         val w = renderingTask.width.roundToInt()

@@ -125,6 +125,8 @@ internal class PagesLoader(private val pdfView: PDFView) {
         val renderRanges: MutableList<RenderRange> = LinkedList<RenderRange>()
 
         for (page in firstPage..lastPage) {
+            if (!pdfView.pdfFile!!.getPageSize(page).hasArea) continue
+
             val range = RenderRange()
             range.page = page
 

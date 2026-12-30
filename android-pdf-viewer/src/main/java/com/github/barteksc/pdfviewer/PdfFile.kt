@@ -97,6 +97,9 @@ internal class PdfFile(
     /** Calculated document length (width or height, depending on swipe mode)  */
     private var documentLength = 0f
 
+    private val lock = Any()
+    private var isDisposed = false
+
     init {
         setup(viewSize)
     }
@@ -306,6 +309,14 @@ internal class PdfFile(
         return if (--currentPage >= 0) currentPage else 0
     }
 
+    /**
+     * Keeps [dispose] from closing the document under [action], and gives nothing once it is closed.
+     * PDFium's own lock is not enough, as it checks that the document is open before waiting for it.
+     */
+    fun <T> whileOpen(action: () -> T): T? = synchronized(lock) {
+        if (isDisposed) null else action()
+    }
+
     @Throws(PageRenderingException::class)
     fun getOrOpenPage(pageIndex: Int): PdfPage {
         val docPage = documentPage(pageIndex)
@@ -347,7 +358,7 @@ internal class PdfFile(
         }
 
     fun getPageLinks(pageIndex: Int): List<PdfDocument.Link> {
-        return getOrOpenPage(pageIndex).getPageLinks()
+        return whileOpen { getOrOpenPage(pageIndex).getPageLinks() }.orEmpty()
     }
 
     fun mapRectToDevice(
@@ -359,10 +370,12 @@ internal class PdfFile(
         rect: RectF,
     ): RectF {
         val page = wholePage(pageIndex, Rect(startX, startY, startX + sizeX, startY + sizeY))
-        return RectF(
-            getOrOpenPage(pageIndex)
-                .mapRectToDevice(page.left, page.top, page.width(), page.height(), 0, rect)
-        )
+        return whileOpen {
+            RectF(
+                getOrOpenPage(pageIndex)
+                    .mapRectToDevice(page.left, page.top, page.width(), page.height(), 0, rect)
+            )
+        } ?: RectF()
     }
 
     private fun marginsOf(pageIndex: Int): PageMargins =
@@ -372,9 +385,15 @@ internal class PdfFile(
     fun wholePage(pageIndex: Int, cropped: Rect): Rect = marginsOf(pageIndex).wholePage(cropped)
 
     fun dispose() {
-        pdfDocument.close()
-        openedPages.forEach { (_, v) -> v.close() }
-        openedPages.clear()
+        synchronized(lock) {
+            if (isDisposed) return
+            isDisposed = true
+
+            // PDFium ignores pages that are closed after their document, and never frees them.
+            openedPages.values.forEach(PdfPage::close)
+            openedPages.clear()
+            pdfDocument.close()
+        }
     }
 
     /**
@@ -401,6 +420,10 @@ internal class PdfFile(
         return userPage
     }
 
+    /** False when the view, or what its padding leaves of it, has no room for pages. */
+    val hasRoomForPages: Boolean
+        get() = maxWidthPageSize.hasArea && maxHeightPageSize.hasArea
+
     fun documentPage(userPage: Int): Int {
         var documentPage = userPage
         if (originalUserPages != null) {
@@ -417,8 +440,7 @@ internal class PdfFile(
 
         return documentPage
     }
-
-    companion object {
-        private val lock = Any()
-    }
 }
+
+internal val SizeF?.hasArea: Boolean
+    get() = this != null && width > 0 && height > 0

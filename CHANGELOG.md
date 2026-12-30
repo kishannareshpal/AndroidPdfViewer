@@ -12,6 +12,14 @@
 
 _This version does not introduce any user-facing changes._
 
+## 2026.12.30.2
+
+### 🐛 Bug fixes
+
+- Stop crashing with "Cannot round NaN value" when the view has no width or height. Pages are shown once it has room, at the page they were on.
+- Stop crashing inside PDFium when a document is closed while its pages are being drawn.
+- Free the open pages of a document when it is closed.
+
 ## 2026.12.30.1
 
 ### 🎉 New features
