@@ -6,13 +6,22 @@
 
 ### 🎉 New features
 
-- Add `.cropMargins(Boolean)` to crop the blank margins around the content of the pages.
-
 ### 🐛 Bug fixes
 
 ### 💡 Others
 
 _This version does not introduce any user-facing changes._
+
+## 2026.12.30.1
+
+### 🎉 New features
+
+- Add `.cropMargins(Boolean)` to crop the blank margins around the content of the pages.
+
+### 🐛 Bug fixes
+
+- Stop a document that was replaced while loading from showing over the newer one.
+- Fit pages to the view when it is resized while the document loads.
 
 ## 2026.02.03.1
 
