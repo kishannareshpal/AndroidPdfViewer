@@ -65,6 +65,12 @@ Please see the updated [CHANGELOG.md](./CHANGELOG.md) for more details.
       .autoCenterOnResize(false) // defaults to true
       .load()
   ```
+- Added support for cropping the blank margins around the content of the pages on the PDFView builder:
+  ```kotlin
+    PdfView()
+      .cropMargins(true) // defaults to false
+      .load()
+  ```
 - #8: Uses `io.legere:pdfiumandroid` version `1.0.32` instead of the current `1.0.35` due to versions >= `1.0.33` failing to render PDFs on Android 7 (which is supposed to be the minimal working SDK)
 
 ## Usage

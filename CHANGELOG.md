@@ -6,6 +6,8 @@
 
 ### 🎉 New features
 
+- Add `.cropMargins(Boolean)` to crop the blank margins around the content of the pages.
+
 ### 🐛 Bug fixes
 
 ### 💡 Others

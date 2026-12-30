@@ -23,6 +23,7 @@ import android.graphics.RectF
 import android.util.SizeF
 import com.github.barteksc.pdfviewer.exception.PageRenderingException
 import com.github.barteksc.pdfviewer.util.FitPolicy
+import com.github.barteksc.pdfviewer.util.PageMargins
 import com.github.barteksc.pdfviewer.util.PageSizeCalculator
 import io.legere.pdfiumandroid.PdfDocument
 import io.legere.pdfiumandroid.PdfPage
@@ -54,11 +55,19 @@ internal class PdfFile(
     private val fitEachPage: Boolean,
     private val isLandscape: Boolean,
     private val density: Int,
+    cropMargins: Boolean,
 ) {
     var pagesCount = originalUserPages?.size ?: pdfDocument.getPageCount()
         private set
 
-    /** Original page sizes  */
+    /** What to leave out of each document page */
+    private val pageMargins: Map<Int, PageMargins> = if (cropMargins) {
+        PageMargins.blankAround(pdfDocument, (0..<pagesCount).map(::documentPage).distinct())
+    } else {
+        emptyMap()
+    }
+
+    /** Original page sizes, without their cropped margins  */
     private val originalPageSizes: MutableList<Size> = ArrayList()
 
     /** Scaled page sizes  */
@@ -95,7 +104,7 @@ internal class PdfFile(
     private fun setup(viewSize: Size) {
         for (i in 0..<pagesCount) {
             val pageSize = pdfDocument.openPage(documentPage(i)).use { page ->
-                page.getPageSize(density)
+                marginsOf(i).crop(page.getPageSize(density))
             }
             if (pageSize.width > originalMaxWidthPageSize.width) {
                 originalMaxWidthPageSize = pageSize
@@ -349,8 +358,18 @@ internal class PdfFile(
         sizeY: Int,
         rect: RectF,
     ): RectF {
-        return RectF(getOrOpenPage(pageIndex).mapRectToDevice(startX, startY, sizeX, sizeY, 0, rect))
+        val page = wholePage(pageIndex, Rect(startX, startY, startX + sizeX, startY + sizeY))
+        return RectF(
+            getOrOpenPage(pageIndex)
+                .mapRectToDevice(page.left, page.top, page.width(), page.height(), 0, rect)
+        )
     }
+
+    private fun marginsOf(pageIndex: Int): PageMargins =
+        pageMargins[documentPage(pageIndex)] ?: PageMargins.NONE
+
+    /** Where the whole page goes for what is left of it after cropping to fill [cropped]. */
+    fun wholePage(pageIndex: Int, cropped: Rect): Rect = marginsOf(pageIndex).wholePage(cropped)
 
     fun dispose() {
         pdfDocument.close()

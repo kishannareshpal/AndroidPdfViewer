@@ -106,13 +106,14 @@ internal class RenderingHandler(looper: Looper, private val pdfView: PDFView) : 
             return null
         }
         calculateBounds(w, h, renderingTask.bounds)
+        val wholePage = pdfFile.wholePage(renderingTask.page, roundedRenderBounds)
 
         page.renderPageBitmap(
             bitmap = render,
-            startX = roundedRenderBounds.left,
-            startY = roundedRenderBounds.top,
-            drawSizeX = roundedRenderBounds.width(),
-            drawSizeY = roundedRenderBounds.height(),
+            startX = wholePage.left,
+            startY = wholePage.top,
+            drawSizeX = wholePage.width(),
+            drawSizeY = wholePage.height(),
             renderAnnot = renderingTask.annotationRendering,
         )
 

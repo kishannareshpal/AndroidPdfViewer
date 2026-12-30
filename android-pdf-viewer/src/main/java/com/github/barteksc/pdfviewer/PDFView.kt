@@ -262,6 +262,11 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
     private var autoCenterOnResize = true
 
     /**
+     * Crops the blank margins around the content of the pages, keeping a thin one.
+     */
+    private var cropMargins = false
+
+    /**
      * Antialiasing and bitmap filtering
      */
     var isAntialiasing: Boolean = true
@@ -355,9 +360,10 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
                     isFitEachPage,
                     isOnLandscapeOrientation,
                     context.resources.displayMetrics.densityDpi,
+                    cropMargins,
                 )
 
-                loadComplete(pdfFile)
+                if (isActive) loadComplete(pdfFile) else pdfFile.dispose()
             } catch (e: Throwable) {
                 loadError(e)
             }
@@ -844,6 +850,8 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
         handler.post {
             state = State.LOADED
 
+            // The view may have been resized while the document was loading.
+            pdfFile.recalculatePageSizes(Size(width, height))
             this.pdfFile = pdfFile
 
             if (renderingHandlerThread == null) {
@@ -1303,6 +1311,10 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
         this.autoCenterOnResize = enabled
     }
 
+    private fun setCropMargins(enabled: Boolean) {
+        this.cropMargins = enabled
+    }
+
     private fun setAutoSpacing(autoSpacing: Boolean) {
         this.isAutoSpacingEnabled = autoSpacing
     }
@@ -1430,6 +1442,8 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
         private var contentPadding = Rect(0, 0, 0, 0)
 
         private var autoCenterOnResize = true
+
+        private var cropMargins = false
 
         private var autoSpacing = false
 
@@ -1573,6 +1587,11 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
             return this
         }
 
+        fun cropMargins(enabled: Boolean): Configurator {
+            this.cropMargins = enabled
+            return this
+        }
+
         fun autoSpacing(autoSpacing: Boolean): Configurator {
             this.autoSpacing = autoSpacing
             return this
@@ -1638,6 +1657,7 @@ open class PDFView(context: Context?, set: AttributeSet?) : RelativeLayout(conte
             pdfView.setSpacing(spacing)
             pdfView.setContentPadding(contentPadding)
             pdfView.setAutoCenterOnResize(autoCenterOnResize)
+            pdfView.setCropMargins(cropMargins)
             pdfView.setAutoSpacing(autoSpacing)
             pdfView.pageFitPolicy = pageFitPolicy
             pdfView.isFitEachPage = fitEachPage
